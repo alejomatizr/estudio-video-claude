@@ -1,0 +1,27 @@
+# Proyectos del usuario (videos, caras, voces): nunca van a git
+projects/*
+!projects/.gitkeep
+
+# Lo instala install.sh
+tools/
+.claude/skills/*
+!.claude/skills/estilos-de-edicion/
+!.claude/skills/compositor-orquestal/
+
+# Media pesada (salvo las demos de audio)
+*.mp4
+*.mov
+*.MOV
+*.MP4
+*.mkv
+*.m4a
+*.wav
+*.webm
+*.mp3
+!docs/demo/*.mp3
+
+# Secretos y basura
+.env
+.DS_Store
+__pycache__/
+*.pyc
