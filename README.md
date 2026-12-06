@@ -65,6 +65,8 @@ tu Mac, salvo los programas de Homebrew: ffmpeg, whisper.cpp, node, uv, zbar). O
 | `sound-design/` | Guías de composición para imagen, orquestación, realismo MIDI y diseño sonoro orquestal |
 | `scripts/` | Herramientas: transcripción, corte exacto, verificación, sincronía multicámara, mezcla, orquesta |
 | `examples/musica/` | Las cuatro piezas de demo como código |
+| `examples/fisica/` | Escena de física de ejemplo: letras que caen exactamente en las corcheas del beat |
+| `tools/` (lo instala `install.sh`) | 99 estilos de película (lemo-opuscar), 124 recetas de tomas (video-shotcraft), física con Rapier y voz de borrador con tiempos por palabra |
 | `.claude/skills/` | Skills del estudio (estilos, compositor). Las de HyperFrames y video-use las trae el instalador |
 
 ## Lo que conviene saber
@@ -74,6 +76,8 @@ tu Mac, salvo los programas de Homebrew: ffmpeg, whisper.cpp, node, uv, zbar). O
 - **Claude no puede oír.** Verifica midiendo (afinación, volumen, sincronía, clics); el juicio final de la música es tuyo.
 - **Derechos:** los estilos imitan la gramática de edición, no los materiales (nada de logos, música ni metraje
   ajenos). La música de fondo libre debe revisarse contra Content ID; la orquesta compuesta aquí es tuya.
+- **Estilos de lemo-opuscar:** sus guías (STYLE.md) son CC BY-NC. Para trabajo comercial, confirma antes la licencia
+  con sus autores. La voz de edge-tts es solo para borradores.
 - **Privacidad:** todo corre en tu Mac. Tus videos se quedan en `projects/`, que nunca se sube a git.
 
 ## Créditos

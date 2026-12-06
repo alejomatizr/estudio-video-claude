@@ -30,14 +30,17 @@ motion graphics, estilo de edición a elección y música (incluida orquesta com
 │   └── final/               ← entregables
 ├── scripts/                 ← herramientas del estudio (ver abajo)
 ├── examples/musica/         ← ejemplos de composición (cuatro piezas: tensión, épica, emoción, humor)
-├── tools/                   ← lo instala install.sh (no va a git): video-use, entornos Python, modelos, samples
+├── examples/fisica/         ← escena de ejemplo para physics_bake.mjs (letras que caen en corcheas)
+├── tools/                   ← lo instala install.sh (no va a git): video-use, entornos Python, modelos, samples,
+│                              lemo-opuscar (99 estilos), video-shotcraft (recetas), physics (Rapier), tts (edge-tts)
 └── .claude/skills/          ← skills: las de HyperFrames y video-use (las trae install.sh) + estilos + compositor
 ```
 
 **Scripts:** `transcribe_local.py` (WhisperX local) · `clean_cut.py` (decisiones → EDL seguro) · `render_cut.py`
 (EDL → corte exacto) · `verify_cuts.py` (revisa cada corte de oído) · `edl_audio.py` · `edl_to_words.py` (puente a
 motion) · `av_sync_check.py` / `audio_offset.py` (sincronía, multicámara) · `render_multicam.py` · `music_mix.py`
-(mezcla) · `compose_kit.py` + `orch.py` (orquesta) · `qr_check.py` · `loop_check.py` · `sync-skills.sh`.
+(mezcla) · `compose_kit.py` + `orch.py` (orquesta) · `qr_check.py` · `loop_check.py` · `sync-skills.sh` ·
+`physics_bake.mjs` (física precalculada) · `tts_words.py` (voz de borrador con tiempos por palabra).
 
 **Entornos:** `tools/stt/.venv` (WhisperX, transcripción y corte) · `tools/media/.venv` (OpenCV, PyMuPDF,
 Playwright, soundfile/soxr/scipy, pretty_midi: imagen y orquesta) · `tools/video-use/.venv` (helpers de video-use).
@@ -186,6 +189,31 @@ Adaptaciones:
 - No muestres en pantalla chats privados u otros datos de terceros: reemplázalos por una tarjeta ilustrativa.
 - Tarjetas sobre talking-head: columna izquierda (x = 88, ancho 720), lejos de la cara; tamaños para celular (título
   64 px, cuerpo 30 px, números 44–180 px). Revisa con `npx hyperframes snapshot public --at t1,t2,… --no-end`.
+
+### 3a. Estilos de película, recetas de tomas, física y voz
+
+Instalados por `install.sh` (clones fijados a un commit, solo de consulta: no corras sus scripts de instalación).
+- **`tools/lemo-opuscar`: 99 estilos de película** (`styles/<slug>/STYLE.md` + póster + demo; método en `DIRECTOR.md`
+  y `TECHNIQUE.md`): papel recortado, vitral, xilografía, risografía, serigrafía, osciloscopio, ASCII… Para usar uno,
+  lee su STYLE.md (paleta, tipografía, gramática de movimiento, lo que nunca hace) y llévalo a HyperFrames con un
+  `build.py`. Mezclar varios en un video (un estilo por capítulo, con una etiqueta "STYLE n/6") funciona bien para
+  lanzamientos. **Licencia:** el código es MIT, pero los STYLE.md son **CC BY-NC**; para trabajos comerciales,
+  confirma antes la licencia con LemoLab. Los pósters son CC BY 4.0 (con crédito). No instales su plugin (se instala
+  fuera de esta carpeta y se actualiza solo).
+- **`tools/video-shotcraft`: 124 recetas de tomas** para promos de producto (`references/shots/<familia>/`,
+  `sequences/`, `aesthetic-rules.md`, `music-beat-sync.md`), Apache-2.0. Están escritas para Remotion: **porta la
+  receta a HyperFrames** con sus parámetros (cuadros, eases, perspectiva); no agregues Remotion como segundo motor.
+- **Física precalculada (Rapier, `tools/physics`):**
+  `node scripts/physics_bake.mjs <escena.mjs> -o motion/physics.json [--fps 30 --seconds N]`. La escena exporta
+  `build(R, world)` y devuelve `[{name, body}]`; sale una tabla por cuadro (posición + cuaternión) que la página lee en
+  `draw(t)`. Nunca simules en vivo en la página: así se puede saltar a cualquier cuadro y cada render es idéntico
+  (mismo sha1 en dos corridas). Para que los golpes caigan en el beat, suelta cada cuerpo desde la altura de caída
+  libre `y0 = s/2 + g·t²/2` (ver `examples/fisica/letras_en_corcheas.mjs`) y lee los impactos de la tabla para
+  ubicar los sonidos.
+- **Voz de borrador (`tools/tts`, edge-tts):** `tools/tts/.venv/bin/python scripts/tts_words.py guion.json voz/`
+  da el mp3 y el tiempo de cada palabra, para anclar gráficos y compases a la voz. Revisa la pronunciación con
+  whisper.cpp; los nombres raros se escriben fonéticos. **No es una API oficial: solo para borradores y uso
+  interno.**
 
 ### 3b. Música y diseño sonoro
 - **Fuentes libres:** Pixabay Music / Sound Effects, YouTube Audio Library. Descarga solo con permiso del usuario y

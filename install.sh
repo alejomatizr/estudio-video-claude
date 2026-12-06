@@ -116,9 +116,32 @@ if [ "$ORCH" = 1 ]; then
   [ -d "tools/samples/sso/Sonatina Symphonic Orchestra" ] && ok "Sonatina 4.0"
 fi
 
+# ───────────────────────────── 5b. estilos de película, recetas de tomas, física y voz
+step "Estilos, recetas de tomas, física y voz (~360 MB)"
+pin_clone() {   # carpeta url commit: clon superficial fijado a un commit (solo lectura; no se corren sus scripts)
+  local dir="$1" url="$2" sha="$3"
+  if [ "$(git -C "$dir" rev-parse HEAD 2>/dev/null)" != "$sha" ]; then
+    rm -rf "$dir"; mkdir -p "$dir"
+    git -C "$dir" init -q && git -C "$dir" remote add origin "$url"
+    git -C "$dir" fetch -q --depth 1 origin "$sha" && git -C "$dir" checkout -q FETCH_HEAD
+  fi
+}
+if ask "¿Clonar lemo-opuscar (99 estilos de película, ~260 MB) y video-shotcraft (124 recetas de tomas, ~100 MB)?"; then
+  pin_clone tools/lemo-opuscar https://github.com/lemomo-ai/lemo-opuscar.git 439b98af08b04400f8fd8a8dd19cd773c0c96532
+  pin_clone tools/video-shotcraft https://github.com/Vincentwei1021/video-shotcraft.git 4f563b92a0faa6d401ed67249c369609cc304c60
+fi
+[ -d tools/lemo-opuscar/styles ] && ok "tools/lemo-opuscar ($(ls tools/lemo-opuscar/styles/*/STYLE.md | wc -l | tr -d ' ') estilos)"
+[ -d tools/video-shotcraft/references ] && ok "tools/video-shotcraft"
+mkdir -p tools/physics
+[ -f tools/physics/package.json ] || printf '{ "name": "studio-physics", "private": true, "type": "module",\n  "dependencies": { "@dimforge/rapier3d-compat": "0.21.0" } }\n' > tools/physics/package.json
+(cd tools/physics && npm install --silent --no-audit --no-fund >/dev/null) && ok "tools/physics (Rapier 0.21.0)"
+[ -x tools/tts/.venv/bin/python ] || uv venv -q --python 3.12 tools/tts/.venv
+uv pip install -q --python tools/tts/.venv/bin/python "edge-tts==7.2.3" && ok "tools/tts (edge-tts, solo borradores)"
+
 # ───────────────────────────── 6. prueba rápida
 step "Prueba rápida"
 tools/media/.venv/bin/python -c "import soundfile, soxr, scipy, pretty_midi, cv2" && ok "Librerías de imagen y audio"
+[ -d tools/physics/node_modules ] && node scripts/physics_bake.mjs --demo -o "$(mktemp -d)/demo.json" >/dev/null && ok "Física: escena de prueba precalculada"
 [ -x tools/stt/.venv/bin/python ] && tools/stt/.venv/bin/python -c "import whisperx" 2>/dev/null && ok "WhisperX"
 if [ -s "$MODEL" ]; then
   T=$(mktemp -d)
