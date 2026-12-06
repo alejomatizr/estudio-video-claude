@@ -7,6 +7,10 @@ tools/
 .claude/skills/*
 !.claude/skills/estilos-de-edicion/
 !.claude/skills/compositor-orquestal/
+!.claude/skills/planear-video/
+
+# Paquete para claude.ai (lo arma scripts/build_planning_pack.sh)
+planeacion/claude-ai/dist/
 
 # Media pesada (salvo las demos de audio)
 *.mp4

@@ -3,8 +3,8 @@
 
 Bridge between stage 1 (video-use: transcribe + cut) and stage 2 (HyperFrames:
 motion graphics / captions). Reads <edit>/edl.json + <edit>/transcripts/*.json
-and writes a flat word array — the format HyperFrames' talking-head-recut and
-embedded-captions consume:
+and writes a flat word array — the format HyperFrames' captions and overlays
+(skill `hyperframes`, references/captions.md and overlays.md) consume:
 
     [{"text": "Hola", "start": 0.12, "end": 0.40}, ...]
 

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# HyperFrames CLI fijado para el estudio. Úsalo en lugar de `npx hyperframes` y en lugar del
+# launcher de las skills (skills/hyperframes/scripts/plugin-cli.mjs), que en una instalación
+# local corre "la última versión publicada" sin fijar.
+#   scripts/hf render --output out.mp4 --quality high     (desde la carpeta del proyecto)
+# - Sin telemetría ni avisos de actualización.
+# - GPU por hardware en macOS para el render.
+set -euo pipefail
+HF_VERSION="0.9.59"
+export DO_NOT_TRACK=1 HYPERFRAMES_NO_TELEMETRY=1 HYPERFRAMES_NO_UPDATE_CHECK=1
+export PRODUCER_BROWSER_GPU_MODE="${PRODUCER_BROWSER_GPU_MODE:-hardware}"
+exec npx -y "hyperframes@${HF_VERSION}" "$@"

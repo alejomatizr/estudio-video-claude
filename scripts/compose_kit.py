@@ -21,6 +21,8 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orch  # noqa: E402
 
@@ -32,7 +34,8 @@ INSTR = {
     "violins1": dict(fam="strings", pan=-0.45, sample=(55, 96), comfy=(55, 88), expr=(67, 88), arts={
         "sustain": VSCO + "ViolinEnsSusVib.sfz", "legato": SSO + "Strings - Performance/1st Violins Legato.sfz",
         "spiccato": VSCO + "ViolinEnsSpic.sfz", "pizz": VSCO + "ViolinEnsPizz.sfz", "tremolo": VSCO + "ViolinEnsTrem.sfz",
-        "staccato": SSO + "Strings - Notation/1st Violins Staccato.sfz", "sustain_hi": SSO + "Strings - Notation/1st Violins Sustain.sfz"}),
+        "staccato": SSO + "Strings - Notation/1st Violins Staccato.sfz", "sustain_hi": SSO + "Strings - Notation/1st Violins Sustain.sfz",
+        "col_legno": SSO + "Strings - Notation/1st Violins Col Legno.sfz", "harmonics": SSO + "Strings - Notation/1st Violins Harmonics.sfz"}),
     "violins2": dict(fam="strings", pan=-0.2, sample=(55, 96), comfy=(55, 84), expr=(62, 81), arts={
         "sustain": SSO + "Strings - Performance/2nd Violins Sustain.sfz", "legato": SSO + "Strings - Performance/2nd Violins Legato.sfz",
         "spiccato": VSCO + "ViolinEnsSpic.sfz", "pizz": SSO + "Strings - Notation/2nd Violins Pizzicato.sfz",
@@ -48,7 +51,8 @@ INSTR = {
         "sustain": VSCO + "ContrabassSusVB.sfz", "spiccato": VSCO + "ContrabassSpic.sfz", "pizz": VSCO + "ContrabassPizz.sfz",
         "tremolo": VSCO + "ContrabassTrem.sfz"}),
     "horns": dict(fam="brass", pan=-0.25, sample=(33, 77), comfy=(41, 72), expr=(48, 77), vel_off=10, arts={
-        "sustain": VSCO + "FHornSus.sfz", "staccato": VSCO + "FHornStac.sfz", "section": SSO + "Brass - Notation/Horns Sustain.sfz"}),
+        "sustain": VSCO + "FHornSus.sfz", "staccato": VSCO + "FHornStac.sfz", "section": SSO + "Brass - Notation/Horns Sustain.sfz",
+        "muted": VSCO + "FHornMute.sfz"}),
     "trombones": dict(fam="brass", pan=0.35, sample=(40, 77), comfy=(45, 65), expr=(53, 65), arts={
         "sustain": SSO + "Brass - Notation/Trombones Sustain.sfz"}),
     "trumpets": dict(fam="brass", pan=0.2, sample=(52, 88), comfy=(55, 79), expr=(67, 84), arts={
@@ -74,6 +78,29 @@ INSTR = {
     "choir": dict(fam="voices", pan=0.0, sample=(43, 84), comfy=(43, 79), expr=None, arts={
         "sustain": SSO + "Chorus - Notation/Mixed Chorus.sfz"}),
 }
+INSTR["violin_solo"] = dict(fam="strings", pan=-0.15, sample=(55, 96), comfy=(55, 91), expr=(67, 88), arts={
+    "sustain": VSCO + "SViolinVib.sfz", "quiet": VSCO + "SViolinVib-Quiet.sfz", "spiccato": VSCO + "SViolinSpic.sfz",
+    "pizz": VSCO + "SViolinPizz.sfz", "trem": VSCO + "SViolinTrem.sfz",
+    "nonvib": SSO + "Strings - Notation/Violin Solo 2 Sustain Non-Vibrato.sfz"})
+GRAVES = "tools/samples/graves/bajos/"
+INSTR.update({
+    "bass_electric": dict(fam="keys", pan=0.0, mono_low=True, key_offset=12,  # suena 8va abajo de la tecla
+                      sample=(33, 84), comfy=(33, 60), expr=None, arts={
+        "clean": GRAVES + "growlybass/Growlybass/growlybass_clean.sfz", "dirty": GRAVES + "growlybass/Growlybass/growlybass_dirty.sfz",
+        "angry": GRAVES + "growlybass/Growlybass/growlybass_angry.sfz", "vicious": GRAVES + "growlybass/Growlybass/growlybass_vicious.sfz",
+        "excessive": GRAVES + "growlybass/Growlybass/growlybass_excessive.sfz", "strange": GRAVES + "growlybass/Growlybass/growlybass_strange.sfz",
+        "shifty": GRAVES + "growlybass/Growlybass/growlybass_shifty.sfz"}),
+    "bass_jazz": dict(fam="keys", pan=0.05, mono_low=True, key_offset=12,  # suena 8va abajo de la tecla
+                      sample=(33, 72), comfy=(33, 60), expr=None, arts={
+        "pluck": GRAVES + "sneakybass/Sneakybass/Programs/02-sneakybass_pluck.sfz",
+        "ghost": GRAVES + "sneakybass/Sneakybass/Programs/03-sneakybass_ghost.sfz",
+        "mute": GRAVES + "sneakybass/Sneakybass/Programs/04-sneakybass_mute.sfz"}),
+    "synth_bass": dict(fam="keys", pan=0.0, mono_low=True, key_offset=12,  # suena 8va abajo de la tecla
+                      sample=(24, 60), comfy=(24, 48), expr=None, arts={
+        "16ft": GRAVES + "caveman/Caveman_Cosmonaut/Programs/mappings/unitra_bass_16_1.sfz",
+        "16ft_b": GRAVES + "caveman/Caveman_Cosmonaut/Programs/mappings/unitra_bass_16_2.sfz",
+        "8ft": GRAVES + "caveman/Caveman_Cosmonaut/Programs/mappings/unitra_bass_8.sfz"}),
+})
 PERC = {"bass_drum": 36, "crash": 49, "swell_short": 47, "swell_med": 48, "swell_long": 50, "gong": 46,
         "snare_roll": 39, "triangle": 79}
 DYN = {"pp": 30, "p": 45, "mp": 60, "mf": 75, "f": 95, "ff": 112, "fff": 127}
@@ -191,6 +218,7 @@ class Score:
         self.tempo, self.seed, self.ramp = tempo, seed, ramp
         self.room = room or {"rt60": 2.2, "er_db": -12, "tail_db": -15}
         self.tracks = {}
+        self.audio = []                                  # efectos grabados (graves de cine) y 808 sintetizados
 
     def track(self, inst, art="sustain", name=None, **kw):
         I = INSTR[inst]
@@ -205,6 +233,7 @@ class Score:
     def note(self, inst, p, b, d, v=90, art="sustain", name=None, **kw):
         tr = self.track(inst, art, name, **kw)
         v = int(min(127, v + INSTR[inst].get("vel_off", 0)))
+        p = int(p) + INSTR[inst].get("key_offset", 0)      # se escribe la nota que SUENA; la librería usa otra octava
         tr["notes"].append({"p": int(p), "b": float(b), "d": float(d), "v": int(v)})
         return tr
 
@@ -254,6 +283,71 @@ class Score:
         sec_per_beat = 60 / (self.tempo if isinstance(self.tempo, (int, float)) else self.tempo[0][1])
         self.perc(kind, end_beat - peak_t / sec_per_beat, v, 6.0, name)
 
+    def sec(self, beat):
+        return orch.TempoMap(self.tempo, self.ramp).sec(beat)
+
+    def fx(self, kind, at, align=None, pick=0, key=None, name=None, gain_db=0.0, phone=True, **kw):
+        """Efecto de graves de cine del catálogo (scripts/fx_catalog.py). kind: boom, sub_drop, braam, drone, riser,
+        downer, hit, whoosh, rumble, reverse, stinger, texture. at = beat del evento.
+        align: 'peak' (el golpe cae en el beat; por defecto en boom/hit/braam/sub_drop/stinger),
+               'end' (el efecto TERMINA en el beat; por defecto en riser/reverse/whoosh), 'start'.
+        key: tonalidad (braams/drones la traen en el nombre: 'D', 'G#'); si no hay exacta, transpone la más cercana.
+        pick: índice entre los candidatos (ordenados por grave), o name: parte del nombre del archivo."""
+        import fx_catalog
+        cat = [c for c in fx_catalog.load() if c["kind"] == kind]
+        if name:
+            cat = [c for c in cat if name.lower() in c["name"].lower()] or cat
+        if not cat:
+            raise ValueError(f"no hay efectos de tipo {kind}")
+        cents = 0.0
+        if key:
+            want = PC[key.lower()]
+            keyed = [c for c in cat if c.get("key")]
+            if keyed:
+                def dist(c):
+                    d = (want - PC[c["key"].lower()]) % 12
+                    return min(d, 12 - d)
+                c = sorted(keyed, key=dist)[0]
+                d = (want - PC[c["key"].lower()]) % 12
+                cents = 100.0 * (d if d <= 6 else d - 12)
+            else:
+                c = sorted(cat, key=lambda c: -c["low_frac"])[pick % len(cat)]
+        else:
+            c = sorted(cat, key=lambda c: -c["low_frac"])[pick % len(cat)]
+        # braam: llega casi al máximo en ms y su "pico" es la parte sostenida → se alinea por el ataque
+        align = align or ("end" if kind in ("riser", "reverse", "whoosh") else "peak" if kind in
+                          ("boom", "hit", "sub_drop", "stinger", "downer") else "start")
+        ratio = 2 ** (cents / 1200)
+        ref = {"peak": c["peak_t"], "end": c["dur"], "start": c["onset_t"]}[align] / ratio
+        t = self.sec(at) - ref
+        self.audio.append(dict(file=c["file"], t=t, gain_db=gain_db, cents=cents, phone=phone, **kw))
+        return c
+
+    def sub808(self, pitch, at, dur_beats=2.0, v=100, glide=0.0, gain_db=0.0, drive=2.0):
+        """808 sintetizado (seno con caída de tono inicial + saturación suave). Se guarda en caché como WAV."""
+        import hashlib
+        import soundfile as sf
+        f0 = 440 * 2 ** ((pitch - 69) / 12)
+        dur = self.sec(at + dur_beats) - self.sec(at)
+        key = hashlib.md5(f"{pitch}{dur:.3f}{v}{glide}{drive}".encode()).hexdigest()[:10]
+        out = Path(orch.CACHE_DIR) / "808" / f"808_{pitch}_{key}.wav"
+        if not out.exists():
+            sr = orch.SR; n = int((dur + 0.4) * sr); t = np.arange(n) / sr
+            f = f0 * (1 + 1.5 * np.exp(-t / 0.035))                     # "click" de tono al inicio
+            if glide:
+                f = f * 2 ** (glide * np.clip((t - dur * 0.6) / (dur * 0.4), 0, 1) / 12)
+            ph = 2 * np.pi * np.cumsum(f) / sr
+            env = np.minimum(1, t / 0.003) * np.exp(-t / max(dur * 0.9, 0.2))
+            env[t > dur] *= np.exp(-(t[t > dur] - dur) / 0.06)
+            y = np.tanh(drive * np.sin(ph)) / np.tanh(drive) * env * (v / 127)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            sf.write(out, np.stack([y, y], 1).astype(np.float32), sr)
+        self.audio.append(dict(file=str(out), t=self.sec(at), gain_db=gain_db - 6, phone=True, depth=0.15, send_db=-18))
+
+    def stopdown(self, start, end, fade=0.012):
+        """Silencio total (incluida la reverb) entre dos beats: el 'stopdown' antes de un golpe."""
+        self.stops = getattr(self, "stops", []) + [[self.sec(start), self.sec(end), fade]]
+
     def validate(self):
         warn = []
         for t in self.tracks.values():
@@ -268,9 +362,10 @@ class Score:
         for t in self.tracks.values():
             if t["family"] in ("perc",):
                 continue
+            off = INSTR[t["_inst"]].get("key_offset", 0)       # validar la altura que SUENA
             for n in t["notes"]:
                 for k in range(int(n["b"] * 4), int((n["b"] + n["d"]) * 4)):
-                    by_beat.setdefault(k, set()).add(n["p"])
+                    by_beat.setdefault(k, set()).add(n["p"] - off)
         bad = sorted({k / 4 for k, ps in by_beat.items() if not lil_ok(list(ps))})
         if bad:
             warn.append(f"aviso LIL (barro en el grave) en beats {bad[:8]}{'…' if len(bad) > 8 else ''}")
@@ -278,7 +373,8 @@ class Score:
 
     def to_dict(self):
         trs = [{k: v for k, v in t.items() if not k.startswith("_")} for t in self.tracks.values()]
-        return {"tempo": self.tempo, "seed": self.seed, "room": self.room, "ramp": self.ramp, "tracks": trs}
+        return {"tempo": self.tempo, "seed": self.seed, "room": self.room, "ramp": self.ramp, "tracks": trs,
+                "audio": self.audio, "stops": getattr(self, "stops", []), "mono_below": 120}
 
     def render(self, out_dir, name="mix", stems=True):
         for w in self.validate():

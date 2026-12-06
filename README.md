@@ -13,8 +13,9 @@ Un estudio de edición de video que funciona conversando con Claude. Le dejas un
 2. **Lo edita en un estilo** — elige del catálogo: *The Grand Tour*, *Netflix Doc* (Drive to Survive), *Hormozi*,
    *Marvel* o el estilo del estudio. Cada estilo es una receta investigada con números concretos.
 3. **Lo anima** — títulos, lower thirds, datos, subtítulos, transiciones, con HyperFrames (HTML → MP4).
-4. **Le pone música** — mezcla con la voz siempre al frente y, si quieres, **orquesta compuesta a la medida**:
-   cuerdas, metales, timbales y piano que caen justo en tus cortes.
+4. **Le pone música** — mezcla con la voz siempre al frente y, si quieres, **orquesta compuesta a la medida**
+   (cuerdas, metales, timbales y piano que caen justo en tus cortes) o una pieza propia **por género**: house,
+   reggaetón, cumbia, salsa, lo-fi, funk, synthwave, trap… con baterías, bajos, guitarras y saxos reales y Surge XT.
 
 ## Escucha lo que compone
 
@@ -33,7 +34,7 @@ Cuatro piezas de prueba, todas con el mismo motivo de cuatro notas transformado 
 - Una **Mac** (Apple Silicon recomendado; en Intel la transcripción es lenta).
 - [Claude Code](https://claude.com/claude-code) (terminal o app de escritorio) con una cuenta de Claude.
 - [Homebrew](https://brew.sh).
-- ~10 GB libres (~5 GB sin las librerías de orquesta).
+- ~16 GB libres (~5 GB sin las librerías de orquesta ni las de géneros).
 
 ## Instalación
 
@@ -44,11 +45,15 @@ cd estudio-video-claude
 ```
 
 El instalador pregunta antes de cada descarga grande y deja todo dentro de la carpeta `tools/` (no toca el resto de
-tu Mac, salvo los programas de Homebrew: ffmpeg, whisper.cpp, node, uv, zbar). Opciones: `--si` (sin preguntas) y
-`--sin-orquesta`.
+tu Mac, salvo los programas de Homebrew —ffmpeg, whisper.cpp, node, uv, zbar, fluidsynth— y los patches de Surge XT,
+que van en `~/Library/Application Support/Surge XT`). Opciones: `--si` (sin preguntas), `--sin-orquesta` y
+`--sin-generos` (las librerías de géneros se pueden instalar después con `scripts/install_musica.sh`).
 
 ## Uso
 
+0. (Opcional) **Planea el video** antes de grabarlo: dile a Claude *"planeemos un video"* (skill `planear-video`)
+   y te entrega un `plan.md` con guion por bloques, tomas, gráficos y música. También funciona en claude.ai, incluso
+   desde el celular: guía en `planeacion/claude-ai/PASOS.md`.
 1. (Opcional) Llena `preferencias.md` con tus gustos: estilo, música, subtítulos, lo que no quieres.
 2. Abre la carpeta con Claude Code y pídele algo como:
    - *"Te dejo mi video en `projects/charla/raw/`. Quítale las muletillas y ponle subtítulos."*
@@ -62,12 +67,14 @@ tu Mac, salvo los programas de Homebrew: ffmpeg, whisper.cpp, node, uv, zbar). O
 |---|---|
 | `CLAUDE.md` | El método del estudio: todo lo aprendido editando videos reales (cortes, sincronía, render, mezcla) |
 | `styles/` | Catálogo de estilos de edición (`README.md` es el menú) |
-| `sound-design/` | Guías de composición para imagen, orquestación, realismo MIDI y diseño sonoro orquestal |
+| `sound-design/` | Guías de composición para imagen, orquestación, realismo MIDI, géneros y graves de cine |
 | `scripts/` | Herramientas: transcripción, corte exacto, verificación, sincronía multicámara, mezcla, orquesta |
 | `examples/musica/` | Las cuatro piezas de demo como código |
 | `examples/fisica/` | Escena de física de ejemplo: letras que caen exactamente en las corcheas del beat |
-| `tools/` (lo instala `install.sh`) | 99 estilos de película (lemo-opuscar), 124 recetas de tomas (video-shotcraft), física con Rapier y voz de borrador con tiempos por palabra |
-| `.claude/skills/` | Skills del estudio (estilos, compositor). Las de HyperFrames y video-use las trae el instalador |
+| `examples/generos/` | Muestrario del kit de géneros (reggaetón, lo-fi, cumbia, funk, synthwave, trap) y cómo medirlo |
+| `planeacion/` | Cómo planear videos en claude.ai con la misma skill y pasarle el `plan.md` al estudio |
+| `tools/` (lo instala `install.sh`) | 99 estilos de película (lemo-opuscar), 124 recetas de tomas (video-shotcraft), física con Rapier, voz de borrador con tiempos por palabra, librerías de géneros y graves de cine, Surge XT |
+| `.claude/skills/` | Skills del estudio (estilos, compositor, planear-video). Las de HyperFrames 0.9, GSAP, anatomy y video-use las trae el instalador |
 
 ## Lo que conviene saber
 
@@ -78,6 +85,8 @@ tu Mac, salvo los programas de Homebrew: ffmpeg, whisper.cpp, node, uv, zbar). O
   ajenos). La música de fondo libre debe revisarse contra Content ID; la orquesta compuesta aquí es tuya.
 - **Estilos de lemo-opuscar:** sus guías (STYLE.md) son CC BY-NC. Para trabajo comercial, confirma antes la licencia
   con sus autores. La voz de edge-tts es solo para borradores.
+- **Créditos de música:** si una pieza usa los E-pianos de Greg Sullivan o el Groove MIDI Dataset, pon el crédito en
+  la descripción del video (ver `CREDITS.md`).
 - **Privacidad:** todo corre en tu Mac. Tus videos se quedan en `projects/`, que nunca se sube a git.
 
 ## Créditos

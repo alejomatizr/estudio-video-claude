@@ -22,38 +22,53 @@ motion graphics, estilo de edición a elección y música (incluida orquesta com
 ├── preferencias.md          ← gustos del usuario (estilo, música, subtítulos…). Lo llena cada usuario
 ├── brand/BRAND.md           ← paleta, tipografías, logo
 ├── styles/                  ← catálogo de estilos de edición (README.md = menú)
-├── sound-design/            ← guías: ORQUESTA, COMPOSICION-CINE, ORQUESTACION, MOCKUP-MIDI
+├── sound-design/            ← guías: ORQUESTA, COMPOSICION-CINE, ORQUESTACION, MOCKUP-MIDI, GENEROS, GRAVES-INVESTIGACION
+├── planeacion/claude-ai/    ← instrucciones y pasos para planear videos en claude.ai (skill planear-video)
 ├── projects/<nombre>/       ← un proyecto por video (no va a git)
 │   ├── raw/                 ← fuentes crudas, NUNCA se modifican
+│   ├── plan.md              ← plan del video (skill planear-video); si existe, manda
 │   ├── edit/                ← etapa 1: transcripts/, takes_packed.md, edl.json, cut.mp4, project.md
 │   ├── motion/              ← etapa 2: transcript.json, build.py, public/index.html
 │   └── final/               ← entregables
 ├── scripts/                 ← herramientas del estudio (ver abajo)
 ├── examples/musica/         ← ejemplos de composición (cuatro piezas: tensión, épica, emoción, humor)
 ├── examples/fisica/         ← escena de ejemplo para physics_bake.mjs (letras que caen en corcheas)
+├── examples/generos/        ← muestrario del kit de géneros (seis piezas) + medir.py + probar_librerias.py
 ├── tools/                   ← lo instala install.sh (no va a git): video-use, entornos Python, modelos, samples,
-│                              lemo-opuscar (99 estilos), video-shotcraft (recetas), physics (Rapier), tts (edge-tts)
-└── .claude/skills/          ← skills: las de HyperFrames y video-use (las trae install.sh) + estilos + compositor
+│                              lemo-opuscar (99 estilos), video-shotcraft (recetas), physics (Rapier), tts (edge-tts),
+│                              samples/generos (géneros), samples/graves (graves de cine), plugins/Surge XT.vst3
+└── .claude/skills/          ← skills: HyperFrames 0.9, GSAP, anatomy y video-use (las trae install.sh)
+                               + estilos-de-edicion, compositor-orquestal y planear-video (del estudio)
 ```
 
 **Scripts:** `transcribe_local.py` (WhisperX local) · `clean_cut.py` (decisiones → EDL seguro) · `render_cut.py`
 (EDL → corte exacto) · `verify_cuts.py` (revisa cada corte de oído) · `edl_audio.py` · `edl_to_words.py` (puente a
 motion) · `av_sync_check.py` / `audio_offset.py` (sincronía, multicámara) · `render_multicam.py` · `music_mix.py`
 (mezcla) · `compose_kit.py` + `orch.py` (orquesta) · `qr_check.py` · `loop_check.py` · `sync-skills.sh` ·
-`physics_bake.mjs` (física precalculada) · `tts_words.py` (voz de borrador con tiempos por palabra).
+`physics_bake.mjs` (física precalculada) · `tts_words.py` (voz de borrador con tiempos por palabra) · `hf` (CLI de
+HyperFrames fijado, sin telemetría) · `genre_kit.py` (componer por género) · `surge.py` (Surge XT desde Python) ·
+`fx_catalog.py` (catálogo medido de graves de cine) · `install_musica.sh` (librerías de géneros, graves, Surge XT) ·
+`build_planning_pack.sh` (paquete de planeación para claude.ai).
 
 **Entornos:** `tools/stt/.venv` (WhisperX, transcripción y corte) · `tools/media/.venv` (OpenCV, PyMuPDF,
-Playwright, soundfile/soxr/scipy, pretty_midi: imagen y orquesta) · `tools/video-use/.venv` (helpers de video-use).
+soundfile/soxr/scipy, librosa, pretty_midi, mido, pedalboard, pyloudnorm: imagen, orquesta y géneros) · `tools/video-use/.venv` (helpers de video-use).
 El Python del sistema de macOS es 3.9: no lo uses para estas herramientas.
 
 ## Pipeline completo
 
 Al recibir un video crudo, sigue estas etapas en orden. Carga cada skill cuando llegues a su etapa.
 
-### 0. Ingesta
+### 0. Planeación (opcional) e ingesta
+- **Planear un video** (antes o después de grabarlo): skill `planear-video` → `projects/<nombre>/plan.md`. El usuario
+  también puede planear en claude.ai con la misma skill (guía: `planeacion/claude-ai/PASOS.md`; paquete:
+  `scripts/build_planning_pack.sh`) y traer el `plan.md`: guárdalo en `projects/<nombre>/plan.md` sin cambiar su formato.
+- **Si existe `projects/<nombre>/plan.md`, es el punto de partida:** léelo y resúmelo en una frase; toma de ahí estilo,
+  formato, duración, guion por bloques, música y entregables, y **no vuelvas a preguntar lo que ya responde**. Pregunta
+  solo lo marcado `PENDIENTE` o `[DATO: …]`. Si el material grabado no coincide con el guion, dilo y propón cómo ajustar.
+  La estrategia de corte y el plan de gráficos se siguen confirmando ("lo que dice el plan + mis ajustes").
 - Crea `projects/<nombre>/raw/` y copia ahí la fuente (pregunta antes de mover algo que no esté en este repo).
 - Si existe `projects/<nombre>/edit/project.md`, léelo y resume la última sesión en una frase antes de seguir.
-- **Estilo de edición:** en un proyecto nuevo, muestra el menú de `styles/README.md` y pregunta cuál usar (o la
+- **Estilo de edición:** si no hay `plan.md`, en un proyecto nuevo muestra el menú de `styles/README.md` y pregunta cuál usar (o la
   mezcla). Lee el `STYLE.md` elegido —sobre todo la sección 11, "Receta para este estudio"— antes de planear el corte
   y los gráficos, y anota el estilo en `project.md`.
 
@@ -134,24 +149,61 @@ Genera el array plano `[{text, start, end}]` en el timeline del corte. **No re-t
 corrige nombres propios / términos técnicos conservando los tiempos.
 
 ### 3. Motion graphics — skills de HyperFrames
-Punto de entrada: skill `hyperframes` (router).
+Punto de entrada: skill `hyperframes` (HyperFrames 0.9: contrato, flujo de trabajo y tabla "What to read"). En la 0.9,
+upstream juntó en ella lo que antes eran 10 skills.
 
-| Pedido | Skill |
+| Pedido | Dónde |
 |---|---|
-| Gráficos sobre el talking-head: títulos, lower-thirds, datos, citas, PiP | `talking-head-recut` |
-| Subtítulos con estilo | `embedded-captions` |
-| Pieza corta independiente (logo sting, intro, stat hit) | `motion-graphics` |
-| Zoom/punch-in, reencuadre, mezcla de audio, montaje libre | `general-video` + dominios que indique el router |
+| Gráficos sobre el talking-head: títulos, lower-thirds, datos, citas, PiP | `hyperframes/references/overlays.md` |
+| Subtítulos con estilo (rail, texto detrás del sujeto) | `hyperframes/references/captions.md` + `captions-overlay`; estilos listos: `scripts/hf catalog --tag caption-style --json` |
+| Pieza corta independiente (logo sting, intro, stat hit), gráficos de datos | `hyperframes/references/types/` + `hyperframes-registry` |
+| Zoom/punch-in, reencuadre, eases, cortes | `hyperframes/references/motion.md` + `cut-the-curve` |
+| Música, efectos, imágenes, logos, TTS, fondo removido, gradación | `media-use` (ver licencias abajo) |
+| Estudiar el ritmo de un video de referencia | `reverse-any-video` (de pago, ver abajo) |
+| API de GSAP (eases, timelines, plugins, utils) | `gsap-core`, `gsap-timeline`, `gsap-plugins`, `gsap-utils`, `gsap-performance`. Si chocan con el contrato de HyperFrames (nada de `repeat:-1`, timers ni RAF), manda HyperFrames |
+| Máquina explicativa en isométrico (corte, despiece, "cómo funciona") | `anatomy` (ver abajo) |
 
 Adaptaciones:
-- Work dir = `projects/<nombre>/motion/`. Video de entrada = `edit/cut.mp4`. Ya existe `transcript.json` del paso 2.
-- Las skills se instalan en `.claude/skills/` con `install.sh`. **No ejecutes `npx hyperframes skills update`**
-  (instala en `~/.claude/skills` global). Para actualizar: `scripts/sync-skills.sh`.
+- Work dir = `projects/<nombre>/motion/`. Video de entrada = `edit/cut.mp4`. Ya existe `transcript.json` del paso 2:
+  sáltate la transcripción de la skill (y nunca uses `hyperframes transcribe`: su modelo por defecto `small.en`
+  **traduce** el español al inglés).
+- **CLI: usa siempre `scripts/hf <comando>`** (desde la carpeta del proyecto). Fija la versión (`0.9.59`), desactiva la
+  telemetría y los avisos de actualización, y activa la GPU por hardware. Ignora las instrucciones de las skills de
+  correr `node …/plugin-cli.mjs`, `npx hyperframes events`, `usage`, `auth`, `update` o `skills update`: el launcher de
+  las skills corre la última versión sin fijar, y `update` instala en `~/.claude/skills` (global).
+- Las skills se instalan en `.claude/skills/` con `install.sh`; para actualizarlas: `scripts/sync-skills.sh`
+  (versiones fijadas) o `--latest` (si upstream cambió algo, se detiene sin tocar nada). Si subes las skills, prueba
+  un tramo y sube `HF_VERSION` en `scripts/hf`.
+- Las skills de la 0.9 empujan hacia la app de escritorio, `SPEC.md`/`story.md`, sub-composiciones y Framey. Aquí
+  **manda el flujo del estudio**: plan + `build.py` → `public/`. Toma de ellas el contrato, `check` y las referencias.
 - Antes de animar, lee `motion-doctrine` (y `cut-the-curve` para transiciones / texto cinético).
 - Estilo visual: `brand/BRAND.md`. Si está vacío, propone paleta + tipografía y confirma antes de construir.
-- Render en macOS: `PRODUCER_BROWSER_GPU_MODE=hardware npx -y hyperframes@0.8.212 render ...` (requiere Node ≥ 22).
-  - El MP4 sale en H.264 High nivel 5.0. Para televisores o USB: `-profile:v high -level:v 4.1 -pix_fmt yuv420p
-    -r 30 -movflags +faststart`.
+- Render: `scripts/hf render --output out.mp4 --quality high` (requiere Node ≥ 22). Validación: `scripts/hf check`
+  (lint + runtime + layout + contraste). Revisa **siempre** sus `console_warning`: un shader que no compila hace que la
+  página caiga sola a su respaldo sin que se note. `check`, `snapshot` y `render` escriben en `<proyecto>/.hyperframes/`.
+  - El MP4 sale en H.264 High nivel 4.0. Para televisores o USB re-codifica a `-profile:v high -level:v 4.1
+    -pix_fmt yuv420p -r 30 -movflags +faststart`.
+  - `scripts/hf measure cuts <video>` mide los cortes cuadro a cuadro (incluidos jump cuts y punch-ins), sin cuenta.
+- **`media-use`** (catálogo de HeyGen) requiere una cuenta de HeyGen (`scripts/hf auth login`, lo corre el usuario) y
+  manda los pedidos a HeyGen. **Las licencias de su música no están documentadas** (no dice si están liberadas para
+  Content ID): úsala solo para borradores o confirma la licencia pista por pista. No uses su TTS ni sus avatares sin
+  pedirlo. **`reverse-any-video`** es de pago y "vuelve a filmar" a las personas con avatares: solo con videos sobre los
+  que el usuario tiene derechos, para estudiar el ritmo (nunca para copiar una pieza ajena), y el usuario decide antes
+  de pagar nada.
+- **Máquinas explicativas con `anatomy` en video:** la skill está hecha para páginas interactivas (bucle con
+  `requestAnimationFrame` y mouse); en video se reemplaza así:
+  - Un `model.mjs` con la física como funciones puras del ángulo o del tiempo, y un `geom.mjs` con `staticItems(P)`
+    (se dibujan una vez en Node) y `movingItems(P, θ)`, cada pieza con su orden de pintado y su posición de despiece.
+  - Un `build.mjs` empaqueta el kit + modelo + geometría **cada uno en su espacio de nombres** (los módulos repiten
+    nombres) y escapa `</script>`. Un proxy de GSAP llama `draw(t)` en cada cuadro: todo es función del tiempo, así
+    que se puede saltar a cualquier cuadro. La cámara es un `transform` del `<g>` raíz.
+  - Revisa una hoja de poses armada en Node antes de animar, y audita el orden de pintado en varios ángulos (piezas
+    que se meten unas en otras). Los contactos reales van en una lista de permitidos, con su motivo.
+  - **Pregunta si la quiere en color:** anatomy es gris por diseño; se colorea por material redefiniendo los tokens
+    del kit por clase. Las piezas que tapan el corte (una correa, una tapa) van en un momento propio.
+  - WebGL dentro de la figura (llama, agua): dos SVG con la misma cámara y un `<canvas>` entre ambos, dibujado en
+    `draw(t)` con `preserveDrawingBuffer` y ruido sin aleatoriedad. GLSL ES 1.0 no indexa arreglos con variables.
+  - Sonido sincronizado desde una línea de tiempo exportada por la página (golpes, soplidos que siguen una curva).
 - **Patrón `motion/build.py`:** un generador que ancla cada revelado a la palabra que se dice (`T("2,99%")` = inicio
   de esa palabra) y escribe `public/index.html` + tarjetas + `storyboard.json`. Si cambia el corte, se regenera la
   transcripción, se re-ejecuta el script y todo queda sincronizado.
@@ -188,7 +240,7 @@ Adaptaciones:
   que se oculta en t1.
 - No muestres en pantalla chats privados u otros datos de terceros: reemplázalos por una tarjeta ilustrativa.
 - Tarjetas sobre talking-head: columna izquierda (x = 88, ancho 720), lejos de la cara; tamaños para celular (título
-  64 px, cuerpo 30 px, números 44–180 px). Revisa con `npx hyperframes snapshot public --at t1,t2,… --no-end`.
+  64 px, cuerpo 30 px, números 44–180 px). Revisa con `scripts/hf snapshot public --at t1,t2,… --no-end`.
 
 ### 3a. Estilos de película, recetas de tomas, física y voz
 
@@ -242,6 +294,26 @@ Instalados por `install.sh` (clones fijados a un commit, solo de consulta: no co
     curva de nivel, onset del golpe vs. el cuadro objetivo, clics = 0). El usuario da el visto bueno de oído.
   - Música clásica: la **obra** puede ser de dominio público, pero la **grabación** casi nunca. Tocarla desde MIDI con
     estas librerías hace que la grabación sea propia.
+  - **Graves de cine** (`tools/samples/graves/`, guía `sound-design/GRAVES-INVESTIGACION.md`): booms, sub drops,
+    braams con tonalidad, drones, rumbles, risers, downers, impactos y whooshes de los bundles GDC de Sonniss
+    (royalty-free, sin atribución, **no se redistribuyen**) + impactos CC0 de OpenGameArt. Catálogo medido (tipo,
+    punto de golpe, tonalidad, % de grave): `scripts/fx_catalog.py`. En el kit: `sc.fx("boom"|"braam"|…, beat, key="D")`
+    alinea el golpe (o el final de un riser) al beat; `sc.sub808(nota, beat)`; `sc.stopdown(b0, b1)` = silencio total
+    antes del golpe. La mezcla deja los graves en mono < 120 Hz (M/S) y agrega armónicos para que se oigan en celular.
+  - **Bajos** (CC0, Karoryfer): `bass_electric`, `bass_jazz`, `synth_bass`. **Suenan una 8va abajo de la tecla**: el
+    kit lo compensa con `key_offset` (escribe la nota que quieres oír).
+- **Componer por género** (salsa, cumbia, vallenato, champeta, reggaetón, bachata, merengue, trap, boom bap/lo-fi,
+  house, techno, DnB, afro/amapiano, funk/disco, pop, rock, jazz, bossa, synthwave): guía `sound-design/GENEROS.md`
+  (ficha de 7 líneas antes de escribir notas, patrones de 16 pasos, qué librería usar, licencias y créditos CC BY).
+  Se compone con `scripts/genre_kit.py` (extiende compose_kit: baterías y percusión con patrones de 16 pasos, swing,
+  empuje, efectos por pista con pedalboard, carriles de Surge XT con cualquier patch de fábrica, carriles GM con
+  fluidsynth, generadores de acordes/bajo/arpegios/hi-hats de trap). Ejemplos: `examples/generos/muestrario.py`.
+  **Mide grupos y groove con `examples/generos/medir.py` antes de entregar.** Librerías: `scripts/install_musica.sh`.
+  - **GenreScore tiene dos `fx`:** `sc.fx("pista", ("lp", 900), …)` es la cadena de efectos de una pista; para los
+    graves de cine llama `Score.fx(sc, "boom", beat)`.
+  - **Créditos obligatorios** si una pieza usa los E-pianos de Greg Sullivan o el Groove MIDI Dataset (ver `CREDITS.md`).
+  - Una batería electrónica (909, 808) suena mejor sintetizada en numpy con sidechain que con packs de terceros de
+    licencia dudosa. Revisa el balance batería/partes por bloques: es fácil que la batería quede 10+ dB arriba.
 
 ### 4. Entrega
 - Copia el resultado a `projects/<nombre>/final/<nombre>_v<N>.mp4`. Verifica duración, resolución y audio con `ffprobe`

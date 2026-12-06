@@ -46,7 +46,7 @@ import numpy as np
 SR = 48000
 CTRL = 48                                  # resolución de control: 1 ms
 ROOT = Path(__file__).resolve().parents[1]
-CACHE_DIR = ROOT / "projects" / "musica" / "cache"
+CACHE_DIR = ROOT / "projects" / "musica" / "orquesta" / "cache"
 
 # ───────────────────────────────────────────── SFZ
 NOTE = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11}
@@ -81,7 +81,10 @@ class Instrument:
     has_sw: bool = False
 
 
-def _tokens(sfz: Path, defines: dict, depth=0):
+def _tokens(sfz: Path, defines: dict, depth=0, root: Path | None = None):
+    # spec SFZ: los #include son relativos al .sfz RAÍZ (Big Rusty / Virtuosity anidan includes así);
+    # si no existe ahí, se prueba relativo al archivo que incluye (compatibilidad con mapas sueltos)
+    root = root or sfz.parent
     text = re.sub(r"//[^\n]*", "", sfz.read_text(errors="ignore"))
     out = []
     for ln in text.splitlines():
@@ -92,9 +95,11 @@ def _tokens(sfz: Path, defines: dict, depth=0):
             ln = ln.replace(k, defines[k])
         m = re.match(r'\s*#include\s+"([^"]+)"', ln)
         if m and depth < 8:
-            inc = sfz.parent / m[1]
+            inc = root / m[1].replace("\\", "/")
+            if not inc.exists():
+                inc = sfz.parent / m[1].replace("\\", "/")
             if inc.exists():
-                out.extend(_tokens(inc, defines, depth + 1))
+                out.extend(_tokens(inc, defines, depth + 1, root))
             continue
         for k in sorted(defines, key=len, reverse=True):
             ln = ln.replace(k, defines[k])
@@ -107,7 +112,11 @@ def load_instrument(path: str) -> Instrument:
     p = Path(path)
     if not p.is_absolute():
         p = ROOT / p
-    lines = _tokens(p, {})
+    defines = {}
+    for bank in list(p.parent.glob("*.bank.xml")) + list(p.parent.parent.glob("*.bank.xml")):   # variables de Sforzando
+        for nm, val in re.findall(r'<Define\s+name="(\$\w+)"\s+value="([^"]*)"', bank.read_text(errors="ignore")):
+            defines.setdefault(nm, val)
+    lines = _tokens(p, defines)
     parts = re.split(r"(<\w+>)", "\n".join(lines))
     ctx = {"control": {}, "global": {}, "master": {}, "group": {}}
     level, regions = None, []
@@ -135,7 +144,13 @@ def load_instrument(path: str) -> Instrument:
     for r in regions:
         if "sample" not in r or r.get("sample", "").startswith("*"):
             continue
-        r["_path"] = str((p.parent / (dp + r["sample"]).replace("\\", "/")).resolve())
+        rel = (dp + r["sample"]).replace("\\", "/")
+        cand = p.parent / rel
+        if not cand.exists():                          # mapas incluidos cargados sueltos: rutas relativas al padre
+            for up in (p.parent.parent, p.parent.parent.parent):
+                if (up / rel).exists():
+                    cand = up / rel; break
+        r["_path"] = str(cand.resolve())
         if "key" in r:
             r["_lo"] = r["_hi"] = note_num(r["key"])
             r.setdefault("pitch_keycenter", r["key"])
@@ -649,6 +664,14 @@ def render_track(tr, tm: TempoMap, n_out: int, seed: int):
 
 
 # ───────────────────────────────────────────── escenario y mezcla
+def mono_lows(x, fc=120.0):
+    """Graves en mono por M/S: se quita el contenido bajo `fc` SOLO de los lados (exacto; el centro no se toca)."""
+    from scipy.signal import butter, sosfiltfilt
+    m = (x[:, 0] + x[:, 1]) / 2; s = (x[:, 0] - x[:, 1]) / 2
+    s = sosfiltfilt(butter(4, fc, "high", fs=SR, output="sos"), s)
+    return np.stack([m + s, m - s], 1).astype(np.float32)
+
+
 def pan_width(x, pan, width):
     m = x.mean(1); s = (x[:, 0] - x[:, 1]) / 2 * width
     th = (pan + 1) * np.pi / 4
@@ -694,6 +717,8 @@ def render_score(score: dict, out_dir, stems=True, name="mix"):
         for tr in score["tracks"]:
             for n in tr["notes"]:
                 ends.append(float(n["t"]) + float(n["d"]) if "t" in n else tm.sec(float(n["b"]) + float(n["d"])))
+        for it in score.get("audio", []):
+            ends.append(float(it["t"]) + float(it.get("dur", 6.0)))
         length = max(ends) + 4.0
     n_out = int(length * SR)
     room = score.get("room", {})
@@ -707,8 +732,7 @@ def render_score(score: dict, out_dir, stems=True, name="mix"):
             b, a = biquad(kind, f0, q, g); y = lfilter(b, a, y, axis=0).astype(np.float32)
         y = pan_width(y, float(tr.get("pan", PAN.get(tr["name"], 0.0))), float(tr.get("width", 0.6)))
         if tr.get("mono_low"):
-            b, a = biquad("lp", 150); lo = lfilter(b, a, y, axis=0); m = lo.mean(1, keepdims=True)
-            y = (y - lo + m).astype(np.float32)
+            y = mono_lows(y, 150)
         depth = float(tr.get("depth", {"brass": 0.6, "perc": 0.65, "woodwinds": 0.55}.get(fam, 0.45)))
         sd = 10 ** (float(tr.get("send_db", 0)) / 20)
         dry += y * (1 - 0.35 * depth)
@@ -719,8 +743,31 @@ def render_score(score: dict, out_dir, stems=True, name="mix"):
         report[tr["name"]] = st
         if stems:
             sf.write(out_dir / f"stem_{tr['name']}.wav", y, SR, subtype="PCM_24")
+    for it in score.get("audio", []):                       # efectos grabados (graves de cine, etc.)
+        y, depth = audio_item(it)
+        s0 = int(round(float(it["t"]) * SR))
+        if s0 < 0:
+            y = y[-s0:]; s0 = 0
+        n = min(len(y), n_out - s0)
+        if n <= 0:
+            continue
+        sd = 10 ** (float(it.get("send_db", -6)) / 20)
+        dry[s0:s0 + n] += y[:n] * (1 - 0.35 * depth)
+        send_er[s0:s0 + n] += y[:n] * sd * (0.5 + 0.5 * depth)
+        send_tail[s0:s0 + n] += y[:n] * sd * depth
+        report.setdefault("_audio", []).append({"file": Path(it["file"]).name, "t": round(float(it["t"]), 3),
+                                                 "peak": round(float(np.abs(y).max()), 3)})
     er_db = float(room.get("er_db", -12)); tl_db = float(room.get("tail_db", -15))
     mix = dry + convolve(send_er, er_ir) * 10 ** (er_db / 20) * 8 + convolve(send_tail, tail_ir) * 10 ** (tl_db / 20) * 8
+    if score.get("mono_below"):                         # graves en mono: no se cancelan en celular / Bluetooth
+        mix = mono_lows(mix, float(score["mono_below"]))
+    for t0, t1, fd in score.get("stops", []):           # stopdown: silencio total antes de un golpe
+        g = np.ones(len(mix), np.float32)
+        a0, a1, f = int(t0 * SR), int(t1 * SR), max(1, int(fd * SR))
+        g[a0:a1] = 0.0
+        g[max(0, a0 - f):a0] = np.linspace(1, 0, min(f, a0))
+        g[a1:a1 + f] = np.linspace(0, 1, len(g[a1:a1 + f]))
+        mix *= g[:, None]
     pk = np.abs(mix).max()
     if pk > 0.89:
         mix *= 0.89 / pk
@@ -728,6 +775,39 @@ def render_score(score: dict, out_dir, stems=True, name="mix"):
     report["_mix"] = {"peak": round(float(np.abs(mix).max()), 3), "clicks": click_count(mix), "seconds": round(length, 2)}
     (out_dir / f"{name}_report.json").write_text(json.dumps(report, indent=1))
     return out_dir / f"{name}.wav", report
+
+
+def audio_item(it):
+    """Carga un efecto grabado y lo prepara: 48 kHz (y transposición opcional), ganancia, recorte, fundido de salida,
+    pasa-altos 25 Hz, graves en mono (< 120 Hz), capa de armónicos para celular y paneo. Devuelve (estéreo, depth)."""
+    import soundfile as sf
+    import soxr
+    from scipy.signal import butter, sosfilt
+    p = Path(it["file"]); p = p if p.is_absolute() else ROOT / p
+    x, sr = sf.read(str(p), dtype="float32", always_2d=True)
+    x = np.repeat(x, 2, 1) if x.shape[1] == 1 else x[:, :2]
+    if it.get("offset"):
+        x = x[int(float(it["offset"]) * sr):]
+    if it.get("dur"):
+        x = x[: int(float(it["dur"]) * sr)]
+    cents = float(it.get("cents", 0.0))
+    y = soxr.resample(x, sr * 2 ** (cents / 1200), SR, "HQ").astype(np.float32)
+    fo = float(it.get("fade_out", 0.05))
+    k = min(len(y), int(fo * SR))
+    if k > 1:
+        y[-k:] *= np.linspace(1, 0, k)[:, None] ** 2
+    y = sosfilt(butter(2, 25, "high", fs=SR, output="sos"), y, axis=0).astype(np.float32)
+    if it.get("mono_low", True):
+        y = mono_lows(y, 120)
+    if it.get("phone"):                                  # armónicos 2.º–4.º: el oído reconstruye la fundamental
+        lo = sosfilt(butter(4, 160, "low", fs=SR, output="sos"), y.mean(1))
+        h = np.tanh(lo / (np.abs(lo).max() + 1e-9) * 4.0)
+        h = sosfilt(butter(2, [180, 3500], "band", fs=SR, output="sos"), h)
+        h *= np.abs(lo).max() * 10 ** (float(it.get("phone_db", -14)) / 20) * 2.5
+        y = y + h[:, None].astype(np.float32)
+    y *= 10 ** (float(it.get("gain_db", 0.0)) / 20)
+    y = pan_width(y, float(it.get("pan", 0.0)), float(it.get("width", 0.8)))
+    return y, float(it.get("depth", 0.4))
 
 
 def click_count(x, thr=0.12):

@@ -245,8 +245,8 @@ legal de sonoridad de trailers en cines (el "TASA" que se suele citar); no lo us
 
 ### 11.1 Intro estilo flip-book (con material del usuario, sin marcas)
 
-Duración total **6–9 s** (corta para eventos/presentaciones; el original dura más, inferido). Construir como
-`motion-graphics` en HyperFrames, con un `build.py` propio (generador que ancla cada golpe a la grilla de la música).
+Duración total **6–9 s** (corta para eventos/presentaciones; el original dura más, inferido). Construir con
+la skill `hyperframes` (`references/types/`), con un `build.py` propio (generador que ancla cada golpe a la grilla de la música).
 
 | Fase | Tiempo | Qué pasa |
 |---|---|---|
@@ -266,7 +266,7 @@ Notas de implementación:
   cuadro antes del logotipo debe ser la imagen más fuerte.
 - **Sonido**: no hay fanfarria; usar (a) un "epic logo" de Pixabay recortado al golpe, o (b) riser Shepard 4 s + hit
   híbrido + cola de metales (11.4). El golpe cae **exactamente** con el relleno blanco.
-- Verificar con `npx hyperframes snapshot`: capturas en 0.6, 2.4, 4.2, 5.4, 6.2 s y comprobar que no se
+- Verificar con `scripts/hf snapshot`: capturas en 0.6, 2.4, 4.2, 5.4, 6.2 s y comprobar que no se
   ve ningún cuadro negro entre fotos.
 
 ### 11.2 Estructura de trailer en segundos
